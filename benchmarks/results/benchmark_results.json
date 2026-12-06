@@ -1,0 +1,257 @@
+{
+  "schema_version": 1,
+  "created_utc": "2026-12-06T22:10:24.969910+00:00",
+  "methodology": {
+    "measurement_stage": "baseline_before_pipeline_optimization",
+    "warmup_runs_per_size": 1,
+    "measured_runs_per_size": 5,
+    "random_seed": 20261206,
+    "corruption_rate": 0.1,
+    "corruption_mix": {
+      "missing_fields": "2% of records, approximate",
+      "negative_prices": "2% of records, approximate",
+      "invalid_timestamps": "1% of records, approximate",
+      "invalid_volumes": "2% of records, approximate",
+      "malformed_symbols": "1% of records, approximate",
+      "duplicate_identifiers": "2% of records, approximate"
+    },
+    "timed_scope": "One fresh subprocess per run; time covers run_pipeline from call entry through accepted and rejected output writes. Imports, interpreter startup, synthetic generation, and CSV fixture creation are excluded.",
+    "memory_scope": "Worker process peak RSS via resource.getrusage(RUSAGE_SELF), including import and pipeline allocations; memory is per run, not the parent generator.",
+    "available_ram_at_start_bytes": 1396064256
+  },
+  "environment": {
+    "os": "macOS-15.6.1-arm64-arm-64bit-Mach-O",
+    "processor": "Apple M3",
+    "python": "3.13.5",
+    "physical_ram_bytes": 8589934592,
+    "available_ram_at_start_bytes": 1396064256,
+    "dependencies": {
+      "numpy": "2.5.5",
+      "polars": "1.44.2",
+      "pydantic": "2.14.4"
+    },
+    "git_commit": "589ec3e3b803b1022db925c4eee23fa8f9d004bd"
+  },
+  "results": [
+    {
+      "records_requested": 10000,
+      "status": "completed",
+      "dataset_path": "data/generated/benchmark_trades_10000_20261206.csv",
+      "dataset_bytes": 708735,
+      "generation_seconds_excluded_from_pipeline_timing": 0.1603831669781357,
+      "warmup": {
+        "elapsed_seconds": 0.09370816696900874,
+        "peak_rss_bytes": 118652928,
+        "total_input_records": 10000,
+        "accepted_records": 9021,
+        "rejected_records": 979,
+        "duplicates": 179,
+        "exact_duplicates": 0,
+        "conflicting_duplicates": 179,
+        "reconciled": true
+      },
+      "measured_runs": [
+        {
+          "elapsed_seconds": 0.08667337498627603,
+          "peak_rss_bytes": 116768768,
+          "total_input_records": 10000,
+          "accepted_records": 9021,
+          "rejected_records": 979,
+          "duplicates": 179,
+          "exact_duplicates": 0,
+          "conflicting_duplicates": 179,
+          "reconciled": true,
+          "run": 1,
+          "records_per_second": 115375.68488112309,
+          "records_per_minute": 6922541.092867386
+        },
+        {
+          "elapsed_seconds": 0.08662987500429153,
+          "peak_rss_bytes": 115474432,
+          "total_input_records": 10000,
+          "accepted_records": 9021,
+          "rejected_records": 979,
+          "duplicates": 179,
+          "exact_duplicates": 0,
+          "conflicting_duplicates": 179,
+          "reconciled": true,
+          "run": 2,
+          "records_per_second": 115433.61917011438,
+          "records_per_minute": 6926017.150206863
+        },
+        {
+          "elapsed_seconds": 0.08725045900791883,
+          "peak_rss_bytes": 117063680,
+          "total_input_records": 10000,
+          "accepted_records": 9021,
+          "rejected_records": 979,
+          "duplicates": 179,
+          "exact_duplicates": 0,
+          "conflicting_duplicates": 179,
+          "reconciled": true,
+          "run": 3,
+          "records_per_second": 114612.57755781437,
+          "records_per_minute": 6876754.653468861
+        },
+        {
+          "elapsed_seconds": 0.08584462502039969,
+          "peak_rss_bytes": 116097024,
+          "total_input_records": 10000,
+          "accepted_records": 9021,
+          "rejected_records": 979,
+          "duplicates": 179,
+          "exact_duplicates": 0,
+          "conflicting_duplicates": 179,
+          "reconciled": true,
+          "run": 4,
+          "records_per_second": 116489.52974776988,
+          "records_per_minute": 6989371.784866192
+        },
+        {
+          "elapsed_seconds": 0.08615216694306582,
+          "peak_rss_bytes": 115687424,
+          "total_input_records": 10000,
+          "accepted_records": 9021,
+          "rejected_records": 979,
+          "duplicates": 179,
+          "exact_duplicates": 0,
+          "conflicting_duplicates": 179,
+          "reconciled": true,
+          "run": 5,
+          "records_per_second": 116073.69094509904,
+          "records_per_minute": 6964421.456705943
+        }
+      ],
+      "median_seconds": 0.08662987500429153,
+      "minimum_seconds": 0.08584462502039969,
+      "maximum_seconds": 0.08725045900791883,
+      "records_per_second_at_median": 115433.61917011438,
+      "records_per_minute_at_median": 6926017.150206863,
+      "peak_rss_bytes_max": 117063680,
+      "accepted_records": 9021,
+      "rejected_records": 979,
+      "duplicates": 179,
+      "reconciled": true
+    },
+    {
+      "records_requested": 100000,
+      "status": "completed",
+      "dataset_path": "data/generated/benchmark_trades_100000_20261206.csv",
+      "dataset_bytes": 7088248,
+      "generation_seconds_excluded_from_pipeline_timing": 1.5721921660006046,
+      "warmup": {
+        "elapsed_seconds": 1.0369716670829803,
+        "peak_rss_bytes": 360529920,
+        "total_input_records": 100000,
+        "accepted_records": 90168,
+        "rejected_records": 9832,
+        "duplicates": 1835,
+        "exact_duplicates": 0,
+        "conflicting_duplicates": 1835,
+        "reconciled": true
+      },
+      "measured_runs": [
+        {
+          "elapsed_seconds": 1.0087152919732034,
+          "peak_rss_bytes": 363511808,
+          "total_input_records": 100000,
+          "accepted_records": 90168,
+          "rejected_records": 9832,
+          "duplicates": 1835,
+          "exact_duplicates": 0,
+          "conflicting_duplicates": 1835,
+          "reconciled": true,
+          "run": 1,
+          "records_per_second": 99136.00080790339,
+          "records_per_minute": 5948160.048474204
+        },
+        {
+          "elapsed_seconds": 0.9631543749710545,
+          "peak_rss_bytes": 394330112,
+          "total_input_records": 100000,
+          "accepted_records": 90168,
+          "rejected_records": 9832,
+          "duplicates": 1835,
+          "exact_duplicates": 0,
+          "conflicting_duplicates": 1835,
+          "reconciled": true,
+          "run": 2,
+          "records_per_second": 103825.51603215765,
+          "records_per_minute": 6229530.961929459
+        },
+        {
+          "elapsed_seconds": 1.013658958952874,
+          "peak_rss_bytes": 369459200,
+          "total_input_records": 100000,
+          "accepted_records": 90168,
+          "rejected_records": 9832,
+          "duplicates": 1835,
+          "exact_duplicates": 0,
+          "conflicting_duplicates": 1835,
+          "reconciled": true,
+          "run": 3,
+          "records_per_second": 98652.50942319063,
+          "records_per_minute": 5919150.565391438
+        },
+        {
+          "elapsed_seconds": 0.9532238329993561,
+          "peak_rss_bytes": 399392768,
+          "total_input_records": 100000,
+          "accepted_records": 90168,
+          "rejected_records": 9832,
+          "duplicates": 1835,
+          "exact_duplicates": 0,
+          "conflicting_duplicates": 1835,
+          "reconciled": true,
+          "run": 4,
+          "records_per_second": 104907.15458230423,
+          "records_per_minute": 6294429.274938254
+        },
+        {
+          "elapsed_seconds": 0.9753062920644879,
+          "peak_rss_bytes": 395984896,
+          "total_input_records": 100000,
+          "accepted_records": 90168,
+          "rejected_records": 9832,
+          "duplicates": 1835,
+          "exact_duplicates": 0,
+          "conflicting_duplicates": 1835,
+          "reconciled": true,
+          "run": 5,
+          "records_per_second": 102531.89261019135,
+          "records_per_minute": 6151913.556611481
+        }
+      ],
+      "median_seconds": 0.9753062920644879,
+      "minimum_seconds": 0.9532238329993561,
+      "maximum_seconds": 1.013658958952874,
+      "records_per_second_at_median": 102531.89261019135,
+      "records_per_minute_at_median": 6151913.556611481,
+      "peak_rss_bytes_max": 399392768,
+      "accepted_records": 90168,
+      "rejected_records": 9832,
+      "duplicates": 1835,
+      "reconciled": true
+    },
+    {
+      "records_requested": 500000,
+      "status": "skipped",
+      "reason": "Conservative projected pipeline peak RSS 2182217728 bytes exceeds 70% of available RAM (1396064256 bytes). Projection is based on measured 10k/100k baseline scaling with a safety margin; no dataset or pipeline process was started.",
+      "estimated_peak_rss_bytes": 2182217728,
+      "available_ram_at_start_bytes": 1396064256
+    },
+    {
+      "records_requested": 1000000,
+      "status": "skipped",
+      "reason": "Conservative projected pipeline peak RSS 4230217728 bytes exceeds 70% of available RAM (1396064256 bytes). Projection is based on measured 10k/100k baseline scaling with a safety margin; no dataset or pipeline process was started.",
+      "estimated_peak_rss_bytes": 4230217728,
+      "available_ram_at_start_bytes": 1396064256
+    }
+  ],
+  "profile": {
+    "records": 10000,
+    "summary_file": "benchmarks/results/profile_10000.txt",
+    "top_cumulative_functions": "         387744 function calls (387645 primitive calls) in 0.130 seconds\n\n   Ordered by: cumulative time\n   List reduced from 328 to 25 due to restriction <25>\n\n   ncalls  tottime  percall  cumtime  percall filename:lineno(function)\n        1    0.001    0.001    0.140    0.140 pipeline.py:62(run_pipeline)\n        1    0.006    0.006    0.111    0.111 pipeline.py:104(_process_rows)\n        1    0.017    0.017    0.046    0.046 cleaning.py:15(clean_records)\n        1    0.000    0.000    0.028    0.028 pipeline.py:170(_write_outputs)\n    10000    0.005    0.000    0.028    0.000 validation.py:19(validate_trade_record)\n        1    0.014    0.014    0.027    0.027 ingestion.py:24(ingest_csv)\n        1    0.002    0.002    0.021    0.021 pipeline.py:221(_accepted_frame)\n        3    0.000    0.000    0.019    0.006 frame.py:382(__init__)\n        3    0.000    0.000    0.019    0.006 dataframe.py:449(sequence_to_pydf)\n        3    0.000    0.000    0.019    0.006 functools.py:930(wrapper)\n        3    0.000    0.000    0.019    0.006 dataframe.py:698(_sequence_of_dict_to_pydf)\n        3    0.018    0.006    0.019    0.006 {built-in method from_dicts}\n    10000    0.003    0.000    0.019    0.000 main.py:748(model_validate)\n    10000    0.012    0.000    0.016    0.000 {method 'validate_python' of 'pydantic_core._pydantic_core.SchemaValidator' objects}\n    10001    0.005    0.000    0.007    0.000 frame.py:12187(iter_rows)\n    89220    0.006    0.000    0.006    0.000 {method 'get' of 'dict' objects}\n     9021    0.001    0.000    0.006    0.000 main.py:472(model_dump)\n    10000    0.002    0.000    0.006    0.000 __init__.py:169(fullmatch)\n    10009    0.005    0.000    0.005    0.000 {built-in method builtins.next}\n     9021    0.004    0.000    0.004    0.000 {method 'to_python' of 'pydantic_core._pydantic_core.SchemaSerializer' objects}\n        4    0.000    0.000    0.004    0.001 engine.py:423(collect)\n        4    0.004    0.001    0.004    0.001 {method 'collect' of 'builtins.PyLazyFrame' objects}\n100086/100083    0.004    0.000    0.004    0.000 {built-in method builtins.len}\n        2    0.000    0.000    0.004    0.002 pipeline.py:257(_write_frame)\n        2    0.000    0.000    0.004    0.002 frame.py:3067(write_csv)\n\n\n"
+  },
+  "completed_utc": "2026-12-06T22:10:35.321961+00:00"
+}

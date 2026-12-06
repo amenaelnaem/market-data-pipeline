@@ -1,0 +1,31 @@
+         3856444 function calls (3856345 primitive calls) in 1.374 seconds
+
+   Ordered by: cumulative time
+   List reduced from 328 to 25 due to restriction <25>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+        1    0.010    0.010    1.476    1.476 pipeline.py:62(run_pipeline)
+        1    0.065    0.065    1.231    1.231 pipeline.py:104(_process_rows)
+        1    0.177    0.177    0.469    0.469 cleaning.py:15(clean_records)
+   100000    0.107    0.000    0.360    0.000 validation.py:19(validate_trade_record)
+        1    0.160    0.160    0.290    0.290 ingestion.py:24(ingest_csv)
+        1    0.001    0.001    0.235    0.235 pipeline.py:170(_write_outputs)
+   100000    0.050    0.000    0.217    0.000 main.py:748(model_validate)
+        1    0.019    0.019    0.203    0.203 pipeline.py:221(_accepted_frame)
+        3    0.000    0.000    0.168    0.056 frame.py:382(__init__)
+        3    0.000    0.000    0.168    0.056 dataframe.py:449(sequence_to_pydf)
+        3    0.000    0.000    0.168    0.056 functools.py:930(wrapper)
+        3    0.000    0.000    0.168    0.056 dataframe.py:698(_sequence_of_dict_to_pydf)
+        3    0.153    0.051    0.168    0.056 {built-in method from_dicts}
+   100000    0.129    0.000    0.167    0.000 {method 'validate_python' of 'pydantic_core._pydantic_core.SchemaValidator' objects}
+   100001    0.069    0.000    0.095    0.000 frame.py:12187(iter_rows)
+   892023    0.066    0.000    0.066    0.000 {method 'get' of 'dict' objects}
+    90168    0.018    0.000    0.061    0.000 main.py:472(model_dump)
+   100000    0.020    0.000    0.058    0.000 __init__.py:169(fullmatch)
+   100009    0.049    0.000    0.050    0.000 {built-in method builtins.next}
+    90168    0.043    0.000    0.043    0.000 {method 'to_python' of 'pydantic_core._pydantic_core.SchemaSerializer' objects}
+1000086/1000083    0.043    0.000    0.043    0.000 {built-in method builtins.len}
+    98735    0.014    0.000    0.038    0.000 models.py:40(normalize_timestamp_to_utc)
+      196    0.000    0.000    0.025    0.000 frame.py:11944(rows)
+      196    0.025    0.000    0.025    0.000 {method 'row_tuples' of 'builtins.PyDataFrame' objects}
+    98735    0.024    0.000    0.024    0.000 {method 'astimezone' of 'datetime.datetime' objects}

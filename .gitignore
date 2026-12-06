@@ -21,6 +21,7 @@ dist/
 # Generated datasets and local run output
 data/generated/
 data/processed/
+benchmarks/results/*.prof
 *.parquet
 *.feather
 *.tmp

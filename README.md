@@ -1,122 +1,137 @@
 # Market Data Pipeline
 
-A Python project for exploring reliable market-data handling with synthetic
-financial trade records. The portfolio goal is to demonstrate validation,
-reproducible data generation, data-quality testing, and eventually measurable
-pipeline performance without using real or proprietary market data.
+![Python 3.13](https://img.shields.io/badge/python-3.13-3776AB?logo=python&logoColor=white)
+![Tests: 103 passed](https://img.shields.io/badge/tests-103%20passed-brightgreen)
+![Core coverage: 98.7%](https://img.shields.io/badge/core%20coverage-98.7%25-brightgreen)
 
-## Status
+A Python 3.13 reference project for validating, normalizing, and reconciling
+financial trade records. **All included and benchmarked records are synthetic**;
+the project does not connect to a market data provider or use real trading data.
 
-**Completed in Phase 2**
+> The tests and coverage badges reflect the latest local verification of this
+> revision. A live GitHub Actions status badge will be added after this
+> repository has a GitHub URL and the workflow has run there.
 
-- Pydantic trade-record model with required fields, positive prices and
-  positive integer volumes.
-- Timezone-aware timestamps normalized to UTC; naive timestamps are rejected.
-- Seeded NumPy generator for valid and deliberately corrupted synthetic records.
-- CSV generation for manual inspection.
+## Problem statement
 
-**Completed in Phase 3**
+Market-data feeds can contain missing fields, malformed values, invalid prices
+or timestamps, and repeated trade identifiers. Silently filling missing
+financial prices or volumes can produce misleading downstream analytics. This
+project instead defines explicit record rules, retains source-row traceability,
+rejects invalid records with reasons, distinguishes exact from conflicting
+duplicates, and verifies that every parsed row is accounted for once.
 
-- CSV ingestion with header checks, row-level malformed-width rejection, and
-  original source-line traceability.
-- Polars-based text normalization followed by one canonical Pydantic
-  validation per record.
-- Deterministic first-valid duplicate handling that distinguishes exact from
-  conflicting duplicate records.
-- Separate accepted/rejected CSV or Parquet output, JSON logs, a processing
-  summary, and a command-line interface.
+## Features
 
-**Completed in Phase 4**
-
-- 98 passing pytest cases, including Hypothesis checks for seeded generation,
-  repeatability, and record-accounting invariants.
-- Branch-aware coverage: 98.7% combined coverage and 96.2% branch coverage.
-- Staged output writes with rollback for handled failures and
-  `KeyboardInterrupt`.
-- Ruff and mypy checks pass.
-
-**Planned for later phases**
-
-- Expand the tests as later pipeline stages and integrations are added.
-- End-to-end throughput benchmark against the target of 50,000 records/minute.
-- Any performance claim will be based on an actual, documented benchmark run.
-- Streaming or chunked processing for inputs too large to hold in memory.
+- Pydantic trade schema with required fields, finite positive decimal prices,
+  positive integer volumes, and timezone-aware timestamps normalized to UTC.
+- CSV ingestion with header validation, malformed-row rejection, and original
+  source line numbers.
+- Polars-based whitespace trimming and uppercase normalization of symbols,
+  exchanges, and currency codes.
+- Deterministic duplicate handling: first valid ID wins; later exact or
+  conflicting duplicates are rejected and counted within rejections.
+- Accepted and rejected CSV or Parquet exports, plus structured JSON logs.
+- Output staging and rollback for handled errors and `KeyboardInterrupt`.
+- Seeded NumPy synthetic-data generator and an end-to-end benchmark harness.
 
 ## Architecture
 
+```mermaid
+flowchart LR
+    S[Synthetic CSV] --> I[CSV ingestion<br/>header and row checks]
+    I --> C[Polars cleanup<br/>trim and normalize]
+    C --> V[Pydantic validation<br/>UTC and financial rules]
+    V --> D[Deterministic duplicate detection]
+    D --> A[Accepted CSV or Parquet]
+    D --> R[Rejected rows<br/>source line and reason]
+    D --> Q[Summary and JSON logs<br/>reconciliation]
+```
+
+`ingestion.py` uses Python's CSV reader to preserve physical source line
+numbers. `cleaning.py` applies column-oriented text normalization in Polars.
+Each cleaned row then passes through the Pydantic model once; Pydantic remains
+the canonical validation layer and normalizes timestamps. `pipeline.py`
+orchestrates these stages and `cli.py` exposes them as a command.
+
+### Technology choices
+
+| Technology | Purpose |
+|---|---|
+| Python 3.13 | Typed, maintainable pipeline and CLI implementation. |
+| Pydantic 2 | Explicit record schema, decimal/range checks, and useful validation errors. |
+| Polars | Columnar string normalization and CSV/Parquet output without a pandas dependency. |
+| NumPy | Seeded synthetic values for repeatable test and benchmark workloads. |
+| pytest and Hypothesis | Example-based, integration, and property-based tests. |
+| Ruff and mypy | Consistent formatting/linting and strict static type checking. |
+| uv | Cross-platform lockfile and reproducible development/CI dependency resolution. |
+
+Polars handles batch text operations and output construction; Pydantic validates
+each record. This avoids maintaining duplicate schema rules in the dataframe
+layer. The current pipeline is intentionally in-memory, not a streaming
+service.
+
+## Repository structure
+
 ```text
-CSV -> ingestion.py -> cleaning.py -> validation.py -> duplicate handling
-                                                  |-> accepted CSV / Parquet
-                                                  |-> rejected CSV / Parquet
+.
+├── .github/workflows/ci.yml
+├── benchmarks/
+│   ├── BENCHMARKS.md
+│   ├── benchmark_pipeline.py
+│   └── results/
+│       ├── benchmark_results.json
+│       ├── profile_10000.txt
+│       └── profile_100000.txt
+├── data/samples/sample_trades.csv
+├── scripts/generate_synthetic_data.py
+├── src/market_data_pipeline/
+│   ├── cleaning.py
+│   ├── cli.py
+│   ├── config.py
+│   ├── ingestion.py
+│   ├── logging_config.py
+│   ├── models.py
+│   ├── pipeline.py
+│   ├── synthetic.py
+│   └── validation.py
+├── tests/
+│   ├── integration/
+│   └── unit/
+├── pyproject.toml
+└── uv.lock
 ```
 
-`models.py` defines the validated trade-record contract. `synthetic.py`
-generates repeatable test data and injects selected defects. The script under
-`scripts/` writes generated rows to CSV. The pipeline uses Python's CSV reader
-to retain source row numbers and isolate malformed row widths. Polars performs
-vectorized whitespace and code normalization and writes the columnar outputs.
-Pydantic validates each cleaned row once and normalizes its timestamp to UTC;
-there is no parallel schema-validation layer in Polars.
+Generated datasets and processed outputs are written under ignored
+`data/generated/` and `data/processed/`; they are not committed.
 
-Duplicate resolution is deterministic: the first valid record for a trade ID
-is accepted. Later records with the same ID are rejected and marked as exact
-duplicates or conflicting duplicates. Invalid records do not reserve an ID.
-CSV syntax errors that cannot be safely resynchronized (for example an
-unterminated quoted field) fail the input file explicitly rather than
-misreporting record counts.
-The two output files are staged and rolled back for handled failures, but two
-separate filesystem replacements cannot be made atomic across a hard process
-termination or power loss.
+## Installation
 
-## Setup
-
-Requires Python 3.13 and Git.
+Requires Python 3.13 and Git. The committed `uv.lock` pins the resolved
+dependency graph across supported platforms.
 
 ```bash
-python3 -m venv .venv
+python3.13 -m venv .venv
 source .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install -e ".[dev]"
+python -m pip install uv
+uv sync --locked --extra dev
 ```
 
-On Windows, activate the environment with
-`.venv\Scripts\activate` instead.
+On Windows, activate with `.venv\Scripts\activate` before running project
+commands. Alternatively, `python -m pip install -e ".[dev]"` installs the
+compatible dependency ranges in `pyproject.toml`, but `uv sync --locked` is
+preferred when exact reproducibility matters.
 
-## Generate synthetic data
+## Quick start
 
-Generate the included 20-record sample:
-
-```bash
-python scripts/generate_synthetic_data.py
-```
-
-Generate 100,000 records with a fixed seed and save them outside the tracked
-sample directory:
-
-```bash
-python scripts/generate_synthetic_data.py \
-  --records 100000 \
-  --seed 42 \
-  --corruption-rate 0.1 \
-  --output data/generated/trades.csv
-```
-
-The generator can create missing fields, duplicate trade identifiers, negative
-prices, invalid timestamps, invalid volumes, and malformed values. Use
-`--corruption-rate 0` to produce records intended to validate against the
-trade model. Generated output under `data/generated/` is ignored by Git; the
-small sample under `data/samples/` is retained for review.
-
-## Run the pipeline
-
-The default command processes the 20-record sample and writes accepted and
-rejected outputs under the ignored `data/processed/` directory:
+Process the included 20-row synthetic sample:
 
 ```bash
 market-data-pipeline
 ```
 
-Or specify input/output paths:
+The CLI prints a summary and writes accepted and rejected rows under
+`data/processed/`. Choose CSV or Parquet independently for either output:
 
 ```bash
 market-data-pipeline \
@@ -126,42 +141,149 @@ market-data-pipeline \
   --log-level INFO
 ```
 
-The CLI exits with status `0` when processing completes, including when rows
-are rejected, and status `2` for fatal input, configuration, or output errors.
-
-## Run tests
+Generate a reproducible 100,000-row dataset without overwriting the checked-in
+sample:
 
 ```bash
-pytest --cov=market_data_pipeline --cov=scripts --cov-branch --cov-report=term-missing
+python scripts/generate_synthetic_data.py \
+  --records 100000 \
+  --seed 42 \
+  --corruption-rate 0.1 \
+  --output data/generated/trades.csv
 ```
 
-Ruff and mypy can be run with:
+### Example input and output
+
+The checked-in CSV is synthetic. A representative input row:
+
+```csv
+trade_id,timestamp,symbol,exchange,price,volume,currency
+trade-00000000,2025-02-02T13:50:18+00:00,AMZN,NYSE,858.7393,43888,USD
+```
+
+Running the CLI on the full sample currently reports:
+
+```text
+Processed 20 records: 12 accepted, 8 rejected, 2 duplicates.
+Accepted output: data/processed/accepted.csv
+Rejected output: data/processed/rejected.csv
+```
+
+Accepted output contains normalized UTC timestamps and market codes. A rejected
+row retains its source line and explanation, for example:
+
+```csv
+row_number,rejection_reason,trade_id,timestamp,symbol,exchange,price,volume,currency,extra_values
+5,Conflicting duplicate trade_id first accepted on row 4,trade-00000003,2025-05-16T08:11:26+00:00,AAPL,NYSE,644.2213,40242,GBP,
+```
+
+## Validation and reliability
+
+- `trade_id`, `symbol`, `exchange`, `currency`, `timestamp`, `price`, and
+  `volume` are required. Empty strings and unexpected fields are rejected.
+- Prices are finite positive decimals; zero, negatives, `NaN`, and infinities
+  are rejected. Missing prices are never imputed.
+- Volumes must be positive integers. Missing, zero, negative, fractional, and
+  malformed values are rejected, never filled.
+- Timestamps must include a timezone. Valid timestamps are normalized to UTC;
+  naive or malformed timestamps are rejected.
+- Symbols are uppercased and must match the ticker character pattern.
+  Exchange names are trimmed and uppercased; currency codes are trimmed,
+  uppercased, and required to contain three letters.
+- Incorrect headers and unrecoverable CSV syntax fail the input explicitly.
+  Rows with recoverable column-count errors are rejected with source line
+  numbers.
+- Duplicate classification is deterministic: the first valid trade ID is
+  accepted. Each later duplicate is rejected and classified as exact or
+  conflicting. Invalid records do not reserve an ID.
+- For a completed input, `total_input_records = accepted_records +
+  rejected_records`; duplicates are a subset of rejections. An unrecoverable
+  parser error aborts the file before a successful summary is produced.
+- Outputs are staged and rollback is attempted on handled errors or
+  `KeyboardInterrupt`. Separate filesystem replacements are not atomic across
+  hard process termination or power loss.
+- The CLI returns status `0` for completed processing (even if some rows are
+  rejected) and `2` for fatal input, configuration, or output errors.
+
+## Testing and code quality
+
+Latest local verification: **103 tests passed**, with **98.7% combined
+coverage** and **96.2% branch coverage** (102/106 branches) for the application
+modules and synthetic-data script. The benchmark driver's memory-skip and
+configuration validation have dedicated tests; coverage percentages above
+refer to the application and generator, not the benchmark driver.
 
 ```bash
+python -m pytest --cov=market_data_pipeline --cov=scripts --cov-branch --cov-report=term-missing
 ruff check .
 ruff format --check .
-mypy src/market_data_pipeline scripts
+mypy src/market_data_pipeline scripts benchmarks
 ```
 
-Latest verified coverage by module:
+GitHub Actions runs the same test, Ruff, and mypy checks on pushes and pull
+requests.
 
-| Module | Combined coverage | Branch coverage |
-|---|---:|---:|
-| `scripts/generate_synthetic_data.py` | 100.0% | 100.0% |
-| `__init__.py` | 100.0% | 100.0% |
-| `cleaning.py` | 100.0% | 100.0% |
-| `cli.py` | 100.0% | 100.0% |
-| `config.py` | 100.0% | 100.0% |
-| `ingestion.py` | 100.0% | 100.0% |
-| `logging_config.py` | 100.0% | 100.0% |
-| `models.py` | 100.0% | 100.0% |
-| `pipeline.py` | 96.8% | 92.5% |
-| `synthetic.py` | 99.0% | 96.7% |
-| `validation.py` | 100.0% | 100.0% |
+## Benchmark methodology and measured results
 
-Overall branch coverage is 96.2% (102 of 106 branches). The remaining uncovered
-pipeline branches are defensive accounting-invariant failures and an
-unsupported-extension guard; normal configuration rejects unsupported output
-extensions before writing. The one uncovered synthetic-generator branch is the
-fallthrough for an unknown corruption type, which configuration validation
-rejects.
+The baseline uses fixed seed `20261206`, a 10% approximate corruption mix,
+one warm-up, and five measured runs per completed size. Synthetic data
+generation is timed separately. Each pipeline run uses a fresh subprocess;
+timing starts immediately before `run_pipeline` and ends after both output
+files are written. It includes CSV ingestion, Polars cleanup, Pydantic
+validation, duplicate detection, result generation, and transactional writes.
+Peak worker RSS is recorded using `resource.getrusage`.
+
+| Records | Result | Median pipeline time | Min–max | Throughput-equivalent rate | Peak worker RSS | Accepted / rejected | Duplicates |
+|---:|---|---:|---:|---:|---:|---:|---:|
+| 10,000 | Measured | 0.0866 s | 0.0858–0.0873 s | 6,926,017 records/min | 112 MiB | 9,021 / 979 | 179 |
+| 100,000 | Measured | 0.9753 s | 0.9532–1.0137 s | 6,151,914 records/min | 381 MiB | 90,168 / 9,832 | 1,835 |
+| 500,000 | Skipped for memory safety | — | — | — | — | — | — |
+| 1,000,000 | Skipped for memory safety | — | — | — | — | — | — |
+
+The per-minute figures are **rates calculated from records divided by median
+elapsed time and multiplied by 60**. They are not sustained 60-second
+measurements, nor evidence that the larger skipped workloads will complete.
+Both completed sizes reconciled exactly; duplicate counts are included in
+rejected counts. The 100k case's measured rate is about 123 times the
+50,000-records/minute project target for this synthetic workload and machine.
+No optimization was applied, and no before/after improvement is claimed.
+
+The benchmark ran on Apple M3, macOS 15.6.1 arm64, Python 3.13.5, with 8 GiB
+physical RAM and about 1.30 GiB available at start. Dependencies were NumPy
+2.5.5, Polars 1.44.2, and Pydantic 2.14.4. The 500k and 1M runs were not
+started: conservative projected peak RSS was 2.03 GiB and 3.94 GiB,
+respectively, exceeding the safe budget of about 0.91 GiB. See
+[`benchmarks/BENCHMARKS.md`](benchmarks/BENCHMARKS.md) and
+[`benchmarks/results/benchmark_results.json`](benchmarks/results/benchmark_results.json)
+for exact run times, environment, counts, profiles, and skipped-run reasons.
+
+Reproduce the benchmark from the repository root:
+
+```bash
+python benchmarks/benchmark_pipeline.py
+```
+
+It defaults to 10k, 100k, 500k, and 1M records, one warm-up, and five
+measurements, skipping large cases when projected memory exceeds 70% of
+available RAM. The harness requires a Unix-like platform with the Python
+`resource` module for peak RSS measurement.
+
+## Limitations and future work
+
+- Current ingestion, cleaning, validation, and output materialization are
+  in-memory. Only 100,000 records were benchmarked on this machine.
+- Larger benchmark cases were skipped; no claim is made for 500k or 1M records.
+- Performance is measured on synthetic CSVs and one local machine, not live
+  market feeds or production infrastructure.
+- Two output files cannot be committed atomically as one filesystem
+  transaction across power loss or hard process termination.
+- Future work could add streaming/chunked processing, larger-memory benchmark
+  runs, storage adapters, richer exchange/currency reference data, and
+  production observability.
+
+## AI-assisted development disclosure
+
+This project was developed with AI-assisted coding tools during interactive
+implementation. The repository history is preserved as recorded; this
+disclosure makes no claim of sole human or AI authorship. Tests and benchmark
+results are reported as measured, with limitations documented above.

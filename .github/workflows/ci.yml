@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+
+      - name: Install locked dependencies
+        run: uv sync --locked --extra dev --python 3.13
+
+      - name: Run tests with coverage
+        run: uv run --locked python -m pytest --cov=market_data_pipeline --cov=scripts --cov-branch --cov-report=term-missing
+
+      - name: Lint with Ruff
+        run: uv run --locked ruff check .
+
+      - name: Check formatting with Ruff
+        run: uv run --locked ruff format --check .
+
+      - name: Type-check with mypy
+        run: uv run --locked mypy src/market_data_pipeline scripts benchmarks
