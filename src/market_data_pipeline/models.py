@@ -13,6 +13,11 @@ TickerSymbol = Annotated[
 ]
 CurrencyCode = Annotated[str, Field(pattern=r"^[A-Za-z]{3}$")]
 
+PRICE_PRECISION = 18
+PRICE_SCALE = 4
+PRICE_INTEGER_DIGITS = PRICE_PRECISION - PRICE_SCALE
+MAX_TRADE_VOLUME = 2**63 - 1
+
 TRADE_FIELDS = (
     "trade_id",
     "timestamp",
@@ -25,7 +30,7 @@ TRADE_FIELDS = (
 
 
 class TradeRecord(BaseModel):
-    """A single trade with an aware timestamp normalized to UTC."""
+    """A trade with UTC time, DECIMAL(18, 4) price, and positive signed-64-bit volume."""
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
@@ -33,8 +38,22 @@ class TradeRecord(BaseModel):
     timestamp: AwareDatetime
     symbol: TickerSymbol
     exchange: NonEmptyString
-    price: Decimal = Field(gt=0, allow_inf_nan=False)
-    volume: int = Field(gt=0, strict=True)
+    price: Decimal = Field(
+        gt=0,
+        max_digits=PRICE_PRECISION,
+        decimal_places=PRICE_SCALE,
+        allow_inf_nan=False,
+        description=(
+            f"Positive finite price with at most {PRICE_INTEGER_DIGITS} integer "
+            f"and {PRICE_SCALE} fractional digits."
+        ),
+    )
+    volume: int = Field(
+        gt=0,
+        le=MAX_TRADE_VOLUME,
+        strict=True,
+        description="Positive integer no greater than the signed 64-bit maximum.",
+    )
     currency: CurrencyCode
 
     @field_validator("timestamp")

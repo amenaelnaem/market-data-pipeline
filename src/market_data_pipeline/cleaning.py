@@ -36,6 +36,7 @@ def clean_records(rows: Sequence[IngestedRow]) -> list[IngestedRow]:
         schema=schema,
         strict=False,
     )
+    source_by_number = {row.row_number: row for row in cleanable_rows}
     frame = frame.with_columns(
         pl.col(field).str.strip_chars().alias(field) for field in TRADE_FIELDS
     )
@@ -46,12 +47,14 @@ def clean_records(rows: Sequence[IngestedRow]) -> list[IngestedRow]:
     cleaned_by_number: dict[int, IngestedRow] = {}
     for row in frame.iter_rows(named=True):
         row_number = int(row.pop("row_number"))
+        source_row = source_by_number[row_number]
         volume = row["volume"]
         if isinstance(volume, str) and re.fullmatch(r"[+-]?[0-9]+", volume):
             row["volume"] = int(volume)
         cleaned_by_number[row_number] = IngestedRow(
             row_number=row_number,
             values={field: row[field] for field in TRADE_FIELDS},
+            original_values=source_row.original_values or source_row.values,
         )
 
     return [cleaned_by_number.get(row.row_number, row) for row in rows]

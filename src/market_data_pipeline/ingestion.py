@@ -1,7 +1,7 @@
 """CSV ingestion with row-level error capture and source row traceability."""
 
 import csv
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from market_data_pipeline.models import TRADE_FIELDS
@@ -19,6 +19,7 @@ class IngestedRow:
     values: dict[str, object]
     error: str | None = None
     extra_values: tuple[str, ...] = ()
+    original_values: dict[str, object] = field(default_factory=dict)
 
 
 def ingest_csv(path: Path) -> list[IngestedRow]:
@@ -83,6 +84,7 @@ def ingest_csv(path: Path) -> list[IngestedRow]:
                     values=row_values,
                     error=error,
                     extra_values=extra_values,
+                    original_values=row_values.copy(),
                 )
             )
 

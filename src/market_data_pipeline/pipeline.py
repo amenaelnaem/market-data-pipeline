@@ -14,7 +14,12 @@ from market_data_pipeline.cleaning import clean_records
 from market_data_pipeline.config import PipelineConfig
 from market_data_pipeline.ingestion import IngestedRow, ingest_csv
 from market_data_pipeline.logging_config import configure_json_logging
-from market_data_pipeline.models import TRADE_FIELDS, TradeRecord
+from market_data_pipeline.models import (
+    PRICE_PRECISION,
+    PRICE_SCALE,
+    TRADE_FIELDS,
+    TradeRecord,
+)
 from market_data_pipeline.validation import validate_trade_record
 
 logger = logging.getLogger("market_data_pipeline")
@@ -22,10 +27,11 @@ logger = logging.getLogger("market_data_pipeline")
 
 @dataclass(frozen=True, slots=True)
 class RejectedRecord:
-    """A rejected source row with its original values and explanation."""
+    """A rejected source row with original/normalized values and explanation."""
 
     row_number: int
     raw_record: dict[str, object]
+    normalized_record: dict[str, object]
     rejection_reasons: tuple[str, ...]
     extra_values: tuple[str, ...] = ()
 
@@ -57,6 +63,22 @@ class PipelineResult:
 class _SeenTrade:
     record: TradeRecord
     row_number: int
+
+
+class OutputRollbackError(RuntimeError):
+    """Raised when an output rollback fails; recoverable backups are retained."""
+
+    def __init__(
+        self,
+        failures: tuple[tuple[Path, Path | None, OSError], ...],
+    ) -> None:
+        self.failures = failures
+        details = "; ".join(
+            f"{output_path}: {error}"
+            + (f" (backup retained at {backup_path})" if backup_path else "")
+            for output_path, backup_path, error in failures
+        )
+        super().__init__(f"Output rollback failed: {details}")
 
 
 def run_pipeline(config: PipelineConfig | None = None) -> PipelineResult:
@@ -134,7 +156,7 @@ def _process_rows(config: PipelineConfig) -> PipelineResult:
         else:
             conflicting_duplicates += 1
             reason = f"Conflicting duplicate trade_id first accepted on row {previous.row_number}"
-        rejected.append(_reject(row, (reason,)))
+        rejected.append(_reject(row, (reason,), _normalized_trade_values(record)))
 
     summary = ProcessingSummary(
         total_input_records=len(rows),
@@ -158,13 +180,30 @@ def _process_rows(config: PipelineConfig) -> PipelineResult:
     )
 
 
-def _reject(row: IngestedRow, reasons: tuple[str, ...]) -> RejectedRecord:
+def _reject(
+    row: IngestedRow,
+    reasons: tuple[str, ...],
+    normalized_record: dict[str, object] | None = None,
+) -> RejectedRecord:
     return RejectedRecord(
         row_number=row.row_number,
-        raw_record=row.values,
+        raw_record=dict(row.original_values or row.values),
+        normalized_record=dict(normalized_record or row.values),
         rejection_reasons=reasons,
         extra_values=row.extra_values,
     )
+
+
+def _normalized_trade_values(record: TradeRecord) -> dict[str, object]:
+    return {
+        "trade_id": record.trade_id,
+        "timestamp": record.timestamp.isoformat(),
+        "symbol": record.symbol,
+        "exchange": record.exchange,
+        "price": format(record.price, "f"),
+        "volume": str(record.volume),
+        "currency": record.currency,
+    }
 
 
 def _write_outputs(
@@ -179,6 +218,7 @@ def _write_outputs(
     staged_paths: dict[Path, Path] = {}
     backup_paths: dict[Path, Path] = {}
     completed_backups: set[Path] = set()
+    preserved_backups: set[Path] = set()
     try:
         for _, output_path in outputs:
             output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -194,18 +234,46 @@ def _write_outputs(
                 completed_backups.add(output_path)
         for _, output_path in outputs:
             os.replace(staged_paths[output_path], output_path)
-    except BaseException:
+    except BaseException as original_error:
+        rollback_failures: list[tuple[Path, Path | None, OSError]] = []
         for _, output_path in outputs:
             existing_backup = backup_paths.get(output_path)
             if output_path in completed_backups and existing_backup is not None:
-                os.replace(existing_backup, output_path)
-                backup_paths.pop(output_path)
+                try:
+                    os.replace(existing_backup, output_path)
+                except OSError as rollback_error:
+                    retained_backup = existing_backup if existing_backup.exists() else None
+                    if retained_backup is not None:
+                        preserved_backups.add(retained_backup)
+                    rollback_failures.append((output_path, retained_backup, rollback_error))
+                else:
+                    backup_paths.pop(output_path)
             elif output_path in staged_paths and not staged_paths[output_path].exists():
-                output_path.unlink(missing_ok=True)
+                try:
+                    output_path.unlink(missing_ok=True)
+                except OSError as rollback_error:
+                    rollback_failures.append((output_path, None, rollback_error))
+        if rollback_failures:
+            raise OutputRollbackError(tuple(rollback_failures)) from original_error
         raise
     finally:
-        for temporary_path in (*staged_paths.values(), *backup_paths.values()):
+        temporary_paths = (*staged_paths.values(), *backup_paths.values())
+        for temporary_path in temporary_paths:
+            if temporary_path in preserved_backups:
+                continue
             temporary_path.unlink(missing_ok=True)
+
+
+def _accepted_schema() -> dict[str, Any]:
+    return {
+        "trade_id": pl.String,
+        "timestamp": pl.Datetime(time_zone="UTC"),
+        "symbol": pl.String,
+        "exchange": pl.String,
+        "price": pl.Decimal(precision=PRICE_PRECISION, scale=PRICE_SCALE),
+        "volume": pl.Int64,
+        "currency": pl.String,
+    }
 
 
 def _temporary_path(output_path: Path, suffix: str) -> Path:
@@ -220,18 +288,12 @@ def _temporary_path(output_path: Path, suffix: str) -> Path:
 
 def _accepted_frame(records: tuple[TradeRecord, ...]) -> pl.DataFrame:
     if not records:
-        return pl.DataFrame(
-            schema={
-                "trade_id": pl.String,
-                "timestamp": pl.Datetime(time_zone="UTC"),
-                "symbol": pl.String,
-                "exchange": pl.String,
-                "price": pl.Decimal(precision=38, scale=4),
-                "volume": pl.Int64,
-                "currency": pl.String,
-            }
-        )
-    return pl.DataFrame([record.model_dump() for record in records], strict=False)
+        return pl.DataFrame(schema=_accepted_schema())
+    return pl.DataFrame(
+        [record.model_dump() for record in records],
+        schema=_accepted_schema(),
+        strict=True,
+    )
 
 
 def _rejected_frame(records: tuple[RejectedRecord, ...]) -> pl.DataFrame:
@@ -240,9 +302,11 @@ def _rejected_frame(records: tuple[RejectedRecord, ...]) -> pl.DataFrame:
         row = {
             "row_number": record.row_number,
             "rejection_reason": "; ".join(record.rejection_reasons),
-            **record.raw_record,
             "extra_values": ";".join(record.extra_values),
         }
+        for field in TRADE_FIELDS:
+            row[field] = _text_value(record.normalized_record.get(field))
+            row[f"raw_{field}"] = _text_value(record.raw_record.get(field))
         rows.append(row)
 
     schema: dict[str, Any] = {
@@ -250,8 +314,13 @@ def _rejected_frame(records: tuple[RejectedRecord, ...]) -> pl.DataFrame:
         "rejection_reason": pl.String,
     }
     schema.update({field: pl.String for field in TRADE_FIELDS})
+    schema.update({f"raw_{field}": pl.String for field in TRADE_FIELDS})
     schema["extra_values"] = pl.String
     return pl.DataFrame(rows, schema=schema, strict=False)
+
+
+def _text_value(value: object) -> str | None:
+    return None if value is None else str(value)
 
 
 def _write_frame(frame: pl.DataFrame, path: Path) -> None:

@@ -1,8 +1,9 @@
 # Market Data Pipeline
 
 ![Python 3.13](https://img.shields.io/badge/python-3.13-3776AB?logo=python&logoColor=white)
-![Tests: 103 passed](https://img.shields.io/badge/tests-103%20passed-brightgreen)
-![Core coverage: 98.7%](https://img.shields.io/badge/core%20coverage-98.7%25-brightgreen)
+![Tests: 118 passed](https://img.shields.io/badge/tests-118%20passed-brightgreen)
+![Statement coverage: 98.9%](https://img.shields.io/badge/statement%20coverage-98.9%25-brightgreen)
+![Branch coverage: 95.6%](https://img.shields.io/badge/branch%20coverage-95.6%25-brightgreen)
 
 A Python 3.13 reference project for validating, normalizing, and reconciling
 financial trade records. **All included and benchmarked records are synthetic**;
@@ -170,20 +171,26 @@ Rejected output: data/processed/rejected.csv
 ```
 
 Accepted output contains normalized UTC timestamps and market codes. A rejected
-row retains its source line and explanation, for example:
+row retains its source line and explanation. The trade columns show the cleaned
+values and each `raw_<field>` column preserves the exact source cell, including
+whitespace. For example:
 
 ```csv
-row_number,rejection_reason,trade_id,timestamp,symbol,exchange,price,volume,currency,extra_values
-5,Conflicting duplicate trade_id first accepted on row 4,trade-00000003,2025-05-16T08:11:26+00:00,AAPL,NYSE,644.2213,40242,GBP,
+row_number,rejection_reason,trade_id,timestamp,symbol,exchange,price,volume,currency,raw_trade_id,raw_timestamp,raw_symbol,raw_exchange,raw_price,raw_volume,raw_currency,extra_values
+5,Conflicting duplicate trade_id first accepted on row 4,trade-00000003,2025-05-16T08:11:26+00:00,AAPL,NYSE,644.2213,40242,GBP,trade-00000003,2025-05-16T08:11:26+00:00,AAPL,NYSE,644.2213,40242,GBP,
 ```
 
 ## Validation and reliability
 
 - `trade_id`, `symbol`, `exchange`, `currency`, `timestamp`, `price`, and
   `volume` are required. Empty strings and unexpected fields are rejected.
-- Prices are finite positive decimals; zero, negatives, `NaN`, and infinities
-  are rejected. Missing prices are never imputed.
-- Volumes must be positive integers. Missing, zero, negative, fractional, and
+- Prices use `DECIMAL(18, 4)`: finite, positive, at most 14 integer digits
+  and 4 fractional digits. The maximum is `99,999,999,999,999.9999`; excess
+  precision, zero, negatives, `NaN`, and infinities are rejected. Missing
+  prices are never imputed. CSV retains exact decimal text (insignificant
+  trailing zeroes may be omitted); Parquet uses a `Decimal(18, 4)` column.
+- Volumes must be positive integers no greater than `9,223,372,036,854,775,807`
+  (`Int64` maximum). Missing, zero, negative, fractional, oversized, and
   malformed values are rejected, never filled.
 - Timestamps must include a timezone. Valid timestamps are normalized to UTC;
   naive or malformed timestamps are rejected.
@@ -196,22 +203,33 @@ row_number,rejection_reason,trade_id,timestamp,symbol,exchange,price,volume,curr
 - Duplicate classification is deterministic: the first valid trade ID is
   accepted. Each later duplicate is rejected and classified as exact or
   conflicting. Invalid records do not reserve an ID.
+- Rejected outputs include normalized columns and parallel `raw_<field>`
+  columns. The latter preserve source CSV cell values before trimming,
+  uppercasing, or integer parsing.
 - For a completed input, `total_input_records = accepted_records +
-  rejected_records`; duplicates are a subset of rejections. An unrecoverable
-  parser error aborts the file before a successful summary is produced.
+  rejected_records`; duplicates are a subset of rejections. The header and
+  physically blank CSV lines (zero-field lines) are excluded from this parsed
+  record count; a row containing delimiters or whitespace is not blank. An
+  unrecoverable parser error aborts before a successful summary is produced.
 - Outputs are staged and rollback is attempted on handled errors or
-  `KeyboardInterrupt`. Separate filesystem replacements are not atomic across
-  hard process termination or power loss.
+  `KeyboardInterrupt`. If restoring an existing output fails, an
+  `OutputRollbackError` reports the location of any retained backup instead
+  of deleting it. Separate filesystem replacements are not atomic across hard
+  process termination or power loss.
+- CSV and Parquet accepted outputs share the same validated values; Parquet
+  has explicit `Decimal(18, 4)` price and `Int64` volume schemas, including
+  empty outputs. Empty Parquet rejected outputs retain the rejection schema.
 - The CLI returns status `0` for completed processing (even if some rows are
   rejected) and `2` for fatal input, configuration, or output errors.
 
 ## Testing and code quality
 
-Latest local verification: **103 tests passed**, with **98.7% combined
-coverage** and **96.2% branch coverage** (102/106 branches) for the application
-modules and synthetic-data script. The benchmark driver's memory-skip and
-configuration validation have dedicated tests; coverage percentages above
-refer to the application and generator, not the benchmark driver.
+Latest local verification: **118 tests passed**. Application modules and the
+synthetic-data script have **98.9% statement coverage** (465/470 statements),
+**95.6% branch coverage** (109/114 branch outcomes), and **98.3% combined
+statement-and-branch coverage** (574/584 outcomes). The benchmark driver's
+memory-skip and configuration validation have dedicated tests; these coverage
+figures refer to the application and generator, not the benchmark driver.
 
 ```bash
 python -m pytest --cov=market_data_pipeline --cov=scripts --cov-branch --cov-report=term-missing
