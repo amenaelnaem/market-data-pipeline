@@ -1,6 +1,7 @@
 # Market Data Pipeline
 
 ![Python 3.13](https://img.shields.io/badge/python-3.13-3776AB?logo=python&logoColor=white)
+[![CI](https://github.com/amenaelnaem/market-data-pipeline/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/amenaelnaem/market-data-pipeline/actions/workflows/ci.yml)
 ![Tests: 118 passed](https://img.shields.io/badge/tests-118%20passed-brightgreen)
 ![Statement coverage: 98.9%](https://img.shields.io/badge/statement%20coverage-98.9%25-brightgreen)
 ![Branch coverage: 95.6%](https://img.shields.io/badge/branch%20coverage-95.6%25-brightgreen)
@@ -8,10 +9,6 @@
 A Python 3.13 reference project for validating, normalizing, and reconciling
 financial trade records. **All included and benchmarked records are synthetic**;
 the project does not connect to a market data provider or use real trading data.
-
-> The tests and coverage badges reflect the latest local verification of this
-> revision. A live GitHub Actions status badge will be added after this
-> repository has a GitHub URL and the workflow has run there.
 
 ## Problem statement
 
