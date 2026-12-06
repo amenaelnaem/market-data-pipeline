@@ -31,8 +31,8 @@ pipeline performance without using real or proprietary market data.
 - 98 passing pytest cases, including Hypothesis checks for seeded generation,
   repeatability, and record-accounting invariants.
 - Branch-aware coverage: 98.7% combined coverage and 96.2% branch coverage.
-- Staged output writes with rollback so failed or interrupted runs do not
-  report partial output sets as successful.
+- Staged output writes with rollback for handled failures and
+  `KeyboardInterrupt`.
 - Ruff and mypy checks pass.
 
 **Planned for later phases**
@@ -40,6 +40,7 @@ pipeline performance without using real or proprietary market data.
 - Expand the tests as later pipeline stages and integrations are added.
 - End-to-end throughput benchmark against the target of 50,000 records/minute.
 - Any performance claim will be based on an actual, documented benchmark run.
+- Streaming or chunked processing for inputs too large to hold in memory.
 
 ## Architecture
 
@@ -63,6 +64,9 @@ duplicates or conflicting duplicates. Invalid records do not reserve an ID.
 CSV syntax errors that cannot be safely resynchronized (for example an
 unterminated quoted field) fail the input file explicitly rather than
 misreporting record counts.
+The two output files are staged and rolled back for handled failures, but two
+separate filesystem replacements cannot be made atomic across a hard process
+termination or power loss.
 
 ## Setup
 
