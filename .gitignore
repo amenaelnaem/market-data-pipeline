@@ -1,0 +1,43 @@
+# Virtual environments
+.venv/
+venv/
+ENV/
+
+# Python bytecode and test/type-checker caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.hypothesis/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Build and packaging output
+build/
+dist/
+*.egg-info/
+
+# Generated datasets and local run output
+data/generated/
+*.parquet
+*.feather
+*.tmp
+*.temp
+
+# Local configuration, credentials, and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials.json
+secrets.json
+
+# Editor and operating-system files
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
