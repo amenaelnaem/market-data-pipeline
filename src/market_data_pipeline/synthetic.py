@@ -32,8 +32,16 @@ class SyntheticDataConfig:
             raise ValueError("record_count must be non-negative")
         if not 0 <= self.corruption_rate <= 1:
             raise ValueError("corruption_rate must be between 0 and 1")
+        if any(not isinstance(item, CorruptionType) for item in self.corruption_types):
+            raise ValueError("corruption_types must contain CorruptionType values")
         if self.corruption_rate > 0 and not self.corruption_types:
             raise ValueError("corruption_types cannot be empty when corruption is enabled")
+        if (
+            self.record_count == 1
+            and self.corruption_rate > 0
+            and self.corruption_types[0] is CorruptionType.DUPLICATE_TRADE_ID
+        ):
+            raise ValueError("at least two records are needed to inject a duplicate trade ID")
 
 
 def generate_synthetic_records(
@@ -95,20 +103,21 @@ def _apply_corruption(
         )
         del record[field]
     elif corruption is CorruptionType.DUPLICATE_TRADE_ID:
-        if len(records) > 1:
-            other_index = (index + 1) % len(records)
-            other_id = records[other_index].get("trade_id")
-            if other_id is None:
-                other_id = next(
-                    (
-                        candidate.get("trade_id")
-                        for candidate_index, candidate in enumerate(records)
-                        if candidate_index != index and candidate.get("trade_id") is not None
-                    ),
-                    f"trade-duplicate-{index}",
-                )
-                records[other_index]["trade_id"] = other_id
-            record["trade_id"] = other_id
+        if len(records) < 2:
+            raise ValueError("at least two records are needed to inject a duplicate trade ID")
+        other_index = (index + 1) % len(records)
+        other_id = records[other_index].get("trade_id")
+        if other_id is None:
+            other_id = next(
+                (
+                    candidate.get("trade_id")
+                    for candidate_index, candidate in enumerate(records)
+                    if candidate_index != index and candidate.get("trade_id") is not None
+                ),
+                f"trade-duplicate-{index}",
+            )
+            records[other_index]["trade_id"] = other_id
+        record["trade_id"] = other_id
     elif corruption is CorruptionType.NEGATIVE_PRICE:
         record["price"] = f"-{record['price']}"
     elif corruption is CorruptionType.INVALID_TIMESTAMP:

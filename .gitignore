@@ -20,6 +20,7 @@ dist/
 
 # Generated datasets and local run output
 data/generated/
+data/processed/
 *.parquet
 *.feather
 *.tmp
@@ -31,8 +32,17 @@ data/generated/
 !.env.example
 *.pem
 *.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
 credentials.json
 secrets.json
+*credentials*.json
+*secrets*.json
+*service-account*.json
+credentials/
+secrets/
 
 # Editor and operating-system files
 .DS_Store

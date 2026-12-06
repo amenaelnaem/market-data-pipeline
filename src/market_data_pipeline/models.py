@@ -7,6 +7,21 @@ from typing import Annotated
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator
 
 NonEmptyString = Annotated[str, Field(min_length=1)]
+TickerSymbol = Annotated[
+    str,
+    Field(min_length=1, pattern=r"^[A-Za-z0-9][A-Za-z0-9._/-]*$"),
+]
+CurrencyCode = Annotated[str, Field(pattern=r"^[A-Za-z]{3}$")]
+
+TRADE_FIELDS = (
+    "trade_id",
+    "timestamp",
+    "symbol",
+    "exchange",
+    "price",
+    "volume",
+    "currency",
+)
 
 
 class TradeRecord(BaseModel):
@@ -16,11 +31,11 @@ class TradeRecord(BaseModel):
 
     trade_id: NonEmptyString
     timestamp: AwareDatetime
-    symbol: NonEmptyString
+    symbol: TickerSymbol
     exchange: NonEmptyString
     price: Decimal = Field(gt=0, allow_inf_nan=False)
     volume: int = Field(gt=0, strict=True)
-    currency: NonEmptyString
+    currency: CurrencyCode
 
     @field_validator("timestamp")
     @classmethod

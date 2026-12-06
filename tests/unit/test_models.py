@@ -80,3 +80,19 @@ def test_trade_record_rejects_unexpected_fields() -> None:
 
     with pytest.raises(ValidationError):
         TradeRecord.model_validate(data)
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("symbol", "{'unexpected': 'object'}"),
+        ("currency", "USDD"),
+        ("currency", "1$D"),
+    ],
+)
+def test_trade_record_rejects_malformed_market_codes(field: str, value: str) -> None:
+    data = valid_trade_data()
+    data[field] = value
+
+    with pytest.raises(ValidationError):
+        TradeRecord.model_validate(data)

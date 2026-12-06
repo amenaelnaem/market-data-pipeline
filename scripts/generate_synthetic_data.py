@@ -4,9 +4,8 @@ import argparse
 import csv
 from pathlib import Path
 
+from market_data_pipeline.models import TRADE_FIELDS
 from market_data_pipeline.synthetic import SyntheticDataConfig, generate_synthetic_records
-
-CSV_FIELDS = ("trade_id", "timestamp", "symbol", "exchange", "price", "volume", "currency")
 
 
 def main() -> None:
@@ -28,23 +27,30 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    records = generate_synthetic_records(
-        SyntheticDataConfig(
-            record_count=args.records,
-            seed=args.seed,
-            corruption_rate=args.corruption_rate,
+    try:
+        records = generate_synthetic_records(
+            SyntheticDataConfig(
+                record_count=args.records,
+                seed=args.seed,
+                corruption_rate=args.corruption_rate,
+            )
         )
-    )
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    with args.output.open("w", newline="", encoding="utf-8") as csv_file:
-        writer = csv.DictWriter(
-            csv_file,
-            fieldnames=CSV_FIELDS,
-            extrasaction="ignore",
-            lineterminator="\n",
-        )
-        writer.writeheader()
-        writer.writerows(records)
+    except ValueError as exc:
+        parser.error(str(exc))
+
+    try:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        with args.output.open("w", newline="", encoding="utf-8") as csv_file:
+            writer = csv.DictWriter(
+                csv_file,
+                fieldnames=TRADE_FIELDS,
+                extrasaction="ignore",
+                lineterminator="\n",
+            )
+            writer.writeheader()
+            writer.writerows(records)
+    except OSError as exc:
+        parser.exit(2, f"generate-synthetic-data: error: {exc}\n")
 
     print(f"Wrote {len(records)} synthetic records to {args.output}")
 
