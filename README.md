@@ -253,27 +253,35 @@ Peak worker RSS is recorded using `resource.getrusage`.
 
 | Records | Result | Median pipeline time | Min–max | Throughput-equivalent rate | Peak worker RSS | Accepted / rejected | Duplicates |
 |---:|---|---:|---:|---:|---:|---:|---:|
-| 10,000 | Measured | 0.0866 s | 0.0858–0.0873 s | 6,926,017 records/min | 112 MiB | 9,021 / 979 | 179 |
-| 100,000 | Measured | 0.9753 s | 0.9532–1.0137 s | 6,151,914 records/min | 381 MiB | 90,168 / 9,832 | 1,835 |
-| 500,000 | Skipped for memory safety | — | — | — | — | — | — |
-| 1,000,000 | Skipped for memory safety | — | — | — | — | — | — |
+| 10,000 | Measured | 0.0954 s | 0.0940–0.0965 s | 6,290,077 records/min | 119 MiB | 9,021 / 979 | 179 |
+| 100,000 | Measured | 1.0838 s | 1.0782–1.1680 s | 5,535,849 records/min | 456 MiB | 90,168 / 9,832 | 1,835 |
+| 500,000 | Not rerun; unverified | — | — | — | — | — | — |
+| 1,000,000 | Not rerun; unverified | — | — | — | — | — | — |
 
 The per-minute figures are **rates calculated from records divided by median
 elapsed time and multiplied by 60**. They are not sustained 60-second
 measurements, nor evidence that the larger skipped workloads will complete.
-Both completed sizes reconciled exactly; duplicate counts are included in
-rejected counts. The 100k case's measured rate is about 123 times the
+Both rerun sizes reconciled exactly; duplicate counts are included in rejected
+counts. The 100k case's calculated rate is about 111 times the
 50,000-records/minute project target for this synthetic workload and machine.
-No optimization was applied, and no before/after improvement is claimed.
+No optimization was applied. Compared with the archived pre-review medians,
+the new runs were slower (10k: 0.0866 to 0.0954 seconds; 100k: 0.9753 to
+1.0838 seconds); the expanded rejected-output audit columns and revised
+serialization were included in the new timed workload, and no isolated causal
+performance claim is made.
 
-The benchmark ran on Apple M3, macOS 15.6.1 arm64, Python 3.13.5, with 8 GiB
-physical RAM and about 1.30 GiB available at start. Dependencies were NumPy
-2.5.5, Polars 1.44.2, and Pydantic 2.14.4. The 500k and 1M runs were not
-started: conservative projected peak RSS was 2.03 GiB and 3.94 GiB,
-respectively, exceeding the safe budget of about 0.91 GiB. See
+The post-review benchmark used pipeline revision
+`c0082b92730ad0de4e0353caab8680e874a2fb22` on Apple M3, macOS 15.6.1 arm64,
+Python 3.13.5, with 8 GiB physical RAM and about 1.31 GiB available at start.
+Dependencies were NumPy 2.5.5, Polars 1.44.2, and Pydantic 2.14.4. Synthetic
+generation (excluded from pipeline timing) took 0.151 seconds for 10k and
+1.554 seconds for 100k. The 500k and 1M workloads were not rerun; the archived
+pre-review benchmark documents their prior memory-based skips. See
 [`benchmarks/BENCHMARKS.md`](benchmarks/BENCHMARKS.md) and
 [`benchmarks/results/benchmark_results.json`](benchmarks/results/benchmark_results.json)
-for exact run times, environment, counts, profiles, and skipped-run reasons.
+for updated run times and environment, and
+[`benchmarks/results/benchmark_results_pre_review.json`](benchmarks/results/benchmark_results_pre_review.json)
+for the prior baseline, profiles, and skipped-run reasons.
 
 Reproduce the benchmark from the repository root:
 

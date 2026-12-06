@@ -182,6 +182,12 @@ def test_pipeline_rejects_int64_overflow_and_out_of_range_prices_per_row(tmp_pat
     assert any("volume" in reason for reason in result.rejected[0].rejection_reasons)
     assert any("price" in reason for reason in result.rejected[1].rejection_reasons)
     assert any("price" in reason for reason in result.rejected[2].rejection_reasons)
+    rejected_export = pl.read_csv(
+        result.rejected_output_path,
+        schema_overrides={"volume": pl.String, "raw_volume": pl.String},
+    )
+    assert rejected_export["volume"][0] == str(2**63)
+    assert rejected_export["raw_volume"][0] == str(2**63)
     assert result.accepted_output_path.exists()
     assert result.rejected_output_path.exists()
 

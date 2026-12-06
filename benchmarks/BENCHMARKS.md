@@ -1,124 +1,122 @@
 # Pipeline Benchmark Results
 
-## Baseline
+## Post-review benchmark
 
-The measurements below are the unoptimized Phase 4 pipeline baseline, using
-revision `589ec3e3b803b1022db925c4eee23fa8f9d004bd`. No pipeline optimization
-was applied after collecting it. The benchmark harness was developed as part of
-Phase 5; the pipeline implementation at the recorded revision was unchanged.
+These measurements were taken after the auditability, decimal-schema, volume
+bound, and rollback changes. The pipeline code revision under test is
+`c0082b92730ad0de4e0353caab8680e874a2fb22`. No performance optimization was
+applied.
 
-| Input records | Status | Median | Min–max | Calculated per-minute rate* | Peak worker RSS | Accepted | Rejected | Duplicate rows |
-|---:|---|---:|---:|---:|---:|---:|---:|---:|
-| 10,000 | Completed | 0.087 s | 0.086–0.087 s | 6,926,017 records/min | 112 MiB | 9,021 | 979 | 179 |
-| 100,000 | Completed | 0.975 s | 0.953–1.014 s | 6,151,914 records/min | 381 MiB | 90,168 | 9,832 | 1,835 |
-| 500,000 | Skipped | — | — | — | — | — | — | — |
-| 1,000,000 | Skipped | — | — | — | — | — | — | — |
-
-Duplicate counts are a subset of rejected records. All completed runs
-reconciled: total input equals accepted plus rejected, and duplicate rows were
-included in rejected. The generated inputs contained approximately 10%
-deliberately corrupted rows: about 2% each missing fields, negative prices,
-invalid volumes, and duplicate identifiers; about 1% each invalid timestamps
-and malformed symbols. Mix percentages are approximate because the seeded
-generator distributes a finite count across corruption types.
+| Input records | Median | Min–max | Calculated per-minute rate* | Peak worker RSS | Accepted | Rejected | Duplicate rows |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 10,000 | 0.095388 s | 0.094045–0.096528 s | 6,290,077 | 119 MiB | 9,021 | 979 | 179 |
+| 100,000 | 1.083845 s | 1.078206–1.167953 s | 5,535,849 | 456 MiB | 90,168 | 9,832 | 1,835 |
 
 *The per-minute rate is records divided by median elapsed seconds, multiplied
 by 60. It is a throughput-equivalent calculation from short runs, not a
 sustained one-minute measurement.
 
-Each completed size used one warm-up and five measured runs. Individual
-pipeline times (seconds):
+Individual pipeline times in seconds:
 
 | Input records | Run 1 | Run 2 | Run 3 | Run 4 | Run 5 |
 |---:|---:|---:|---:|---:|---:|
-| 10,000 | 0.086673 | 0.086630 | 0.087250 | 0.085845 | 0.086152 |
-| 100,000 | 1.008715 | 0.963154 | 1.013659 | 0.953224 | 0.975306 |
+| 10,000 | 0.094357 | 0.096400 | 0.094045 | 0.095388 | 0.096528 |
+| 100,000 | 1.082641 | 1.111237 | 1.078206 | 1.167953 | 1.083845 |
 
-Synthetic generation plus writing the CSV fixture was timed separately: 0.160
-seconds for 10,000 records and 1.572 seconds for 100,000 records. Those times
-are excluded from pipeline throughput. The exact per-run values, accepted and
-rejected counts, environment, seed, and skipped-size reasons are in
-[`results/benchmark_results.json`](results/benchmark_results.json).
+The fixed seed was `20261206`; each size used one warm-up and five measured
+runs. Both completed sizes reconciled on every run: accepted plus rejected
+equals input, and duplicate rows are included in rejections. Accepted/rejected
+counts and duplicate counts were stable across runs.
 
-## Environment and resource limits
+The updated measurements were slower than the archived pre-review results on
+the same machine and methodology:
+
+| Input records | Pre-review median | Post-review median | Change |
+|---:|---:|---:|---:|
+| 10,000 | 0.086630 s | 0.095388 s | +10.1% elapsed time |
+| 100,000 | 0.975306 s | 1.083845 s | +11.1% elapsed time |
+
+The new timed workload includes expanded rejected-output audit columns and
+the fixed financial output schema. This comparison does not isolate the cause
+of the slowdown. No optimization or performance improvement is claimed.
+
+Synthetic dataset generation plus writing the CSV fixture was timed
+separately and excluded from pipeline timing: 0.151438 seconds for 10,000
+records and 1.554003 seconds for 100,000 records.
+
+## Historical baseline and larger sizes
+
+The original pre-review results and profiles are preserved in
+[`results/benchmark_results_pre_review.json`](results/benchmark_results_pre_review.json),
+[`results/profile_10000_pre_review.txt`](results/profile_10000_pre_review.txt),
+and [`results/profile_100000_pre_review.txt`](results/profile_100000_pre_review.txt).
+That baseline records pipeline source revision
+`5a6e8735a1e8c36432519d023270a8db018013cd`.
+
+The 500,000- and 1,000,000-record cases were **not rerun** after these changes.
+The historical run skipped them before generation or processing because
+projected peak RSS (2.03 GiB and 3.94 GiB) exceeded the then-available safe
+budget (about 0.91 GiB). Their performance remains unverified.
+
+## Environment
 
 - Processor: Apple M3
 - OS: macOS 15.6.1, arm64
 - Python: 3.13.5
 - Physical RAM: 8 GiB
-- Available RAM at the start of the final baseline run: about 1.30 GiB
+- Available RAM at the start of the post-review benchmark: 1,409,253,376 bytes
+  (about 1.31 GiB)
 - NumPy 2.5.5, Polars 1.44.2, Pydantic 2.14.4
-- Pipeline source revision: `589ec3e3b803b1022db925c4eee23fa8f9d004bd`
+- Pipeline source revision: `c0082b92730ad0de4e0353caab8680e874a2fb22`
 
-The 500,000- and 1,000,000-record runs were not started. A conservative
-projection based on observed 10,000/100,000-record worker RSS, with a safety
-margin, estimated about 2.03 GiB and 3.94 GiB respectively, while the benchmark
-limited projected usage to 70% of the 1.30 GiB available at start (about 0.91
-GiB). The benchmark did not generate those larger files or risk memory
-pressure. Disk space was available; memory was the limiting resource.
+The machine data intentionally omits hostnames, usernames, and absolute
+filesystem paths. Exact measurements, per-run memory, reconciliation counts,
+and environment metadata are in
+[`results/benchmark_results.json`](results/benchmark_results.json). The
+current 10k profile is in [`results/profile_10000.txt`](results/profile_10000.txt).
 
 ## Method
 
-The harness uses seed `20261206` and generates one 10%-corrupted synthetic CSV
-per completed size. It creates missing fields, non-positive prices, invalid
-timestamps, fractional volumes, malformed symbols, and duplicate trade IDs.
-The fixture-generation duration is reported but excluded from the timed
-measurement.
+The harness uses seed `20261206` and generates one 10%-corrupted synthetic
+CSV per size. Approximate corruption categories are 2% each missing fields,
+negative prices, invalid volumes, and duplicate identifiers, plus 1% each
+invalid timestamps and malformed symbols. Finite-size allocation makes the
+observed mix approximate. Dataset generation and CSV fixture creation are
+timed separately.
 
 Every warm-up and measured run executes `run_pipeline` in a fresh subprocess.
-The timer starts immediately before the pipeline call and stops after accepted
-and rejected outputs are written. It includes CSV ingestion, Polars-based text
-cleanup, Pydantic validation, duplicate classification, result construction,
-and transactional output writes. Python startup, imports, and input generation
-are excluded from elapsed time. Each process's peak resident set size is read
-using `resource.getrusage(RUSAGE_SELF)`; this includes its imported runtime and
-pipeline working set. Results are medians, not fastest-run selections.
+Timing starts immediately before the pipeline call and stops after accepted
+and rejected outputs are written. It includes CSV ingestion, Polars cleanup,
+Pydantic validation, duplicate classification, result construction, and
+transactional output writes. Python startup, imports, and input generation
+are excluded. Peak worker RSS comes from
+`resource.getrusage(RUSAGE_SELF)` and includes worker imports and allocations.
+Reported values are medians, not fastest-run selections.
 
-The harness saves generated files only under ignored `data/generated/`, then
-removes each input fixture after its runs. It writes the benchmark report and
-profile summaries under `benchmarks/results/`; the profile binary stays in
-`/tmp`.
-
-## Profiling and optimization decision
-
-`cProfile` was used on the 10,000-record baseline. The largest cumulative
-pipeline stages were Polars cleanup (`clean_records`, about 0.047 s), per-row
-Pydantic validation (about 0.028 s), CSV ingestion (about 0.027 s), and output
-construction/writing (about 0.027 s). The full summary is
-[`results/profile_10000.txt`](results/profile_10000.txt); a 100,000-record
-profile is also available in [`results/profile_100000.txt`](results/profile_100000.txt).
-
-The verified 100,000-record baseline's calculated rate was about 6.15 million
-records per minute, well above the project's 50,000-record/minute target for
-this workload and machine. This is not a sustained one-minute test. No
-optimization was made: the memory budget prevented testing larger sizes, and
-the profiled stages did not justify adding implementation complexity when the
-measured target was already exceeded. Therefore there is no claimed
-before/after improvement; baseline is the only measured revision.
-
-## Reproduce
-
-From the repository root with the development environment installed:
+The benchmark script was run as:
 
 ```bash
-python benchmarks/benchmark_pipeline.py
+python benchmarks/benchmark_pipeline.py \
+  --sizes 10000 100000 \
+  --runs 5 \
+  --seed 20261206 \
+  --profile-size 10000
 ```
 
-This defaults to the four requested sizes, one warm-up, five measured runs,
-fixed seed, JSON results, and a 10,000-record `cProfile` summary. Larger runs
-are skipped before generation when their conservatively projected peak RSS
-exceeds 70% of currently available RAM. To choose another set of sizes or
-paths, use `--help`. Do not interpret runs from different machines or
-dependency versions as directly comparable.
+The harness writes current machine-readable results to
+`benchmarks/results/benchmark_results.json` and a 10,000-record cProfile
+summary to `benchmarks/results/profile_10000.txt`. Generated benchmark input
+files are removed after the runs.
 
 ## Limitations
 
-- 500,000 and 1,000,000 records were not run on this machine due to available
-  memory. The target is verified only for completed sizes and this environment.
-- In-memory parsing and accepted/rejected result materialization remain
-  proportional to input size.
-- Peak RSS includes worker startup/import allocations and is per worker; it is
-  not a system-wide memory measurement.
-- Storage, thermal state, background activity, and filesystem caching can
-  affect wall-clock results. There was no statistically controlled host.
-- Results do not imply performance on live or external market data.
+- The pipeline remains in-memory. Only 10k and 100k were measured after the
+  review changes.
+- 500k and 1M remain unverified; the prior run skipped them for memory safety.
+- Per-minute rates are calculated from sub-second/second-scale runs, not
+  sustained one-minute measurements.
+- Results are from synthetic CSVs on one local machine, not live feeds or
+  production infrastructure.
+- `resource`-based peak RSS collection is intended for Unix-like systems.
+- Storage, thermal state, background load, and filesystem caching can affect
+  wall-clock results.
