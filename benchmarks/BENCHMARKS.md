@@ -75,6 +75,24 @@ and environment metadata are in
 [`results/benchmark_results.json`](results/benchmark_results.json). The
 current 10k profile is in [`results/profile_10000.txt`](results/profile_10000.txt).
 
+## Commit identity rewrite provenance
+
+The repository's six-commit `main` history was rewritten to replace author and
+committer identities only. Commit trees, messages, dates, ordering, and parent
+relationships were verified unchanged. Benchmark files intentionally retain
+the exact commit identifiers recorded when each measurement was produced.
+Those source commits have identity-only rewritten counterparts:
+
+| Benchmark artifact | Recorded source commit before identity rewrite | Corresponding rewritten commit |
+|---|---|---|
+| Historical pre-review baseline | `5a6e8735a1e8c36432519d023270a8db018013cd` | `68b845bbdec3923a507adba7df6a2dc7d87952c3` |
+| Post-review pipeline benchmark run | `c0082b92730ad0de4e0353caab8680e874a2fb22` | `4e3f0f8f0d3a1f4546db8cab2500de056a3a6d19` |
+
+The original hashes identify the historical recorded provenance; they do not
+claim that the benchmark data was collected after the rewrite. The
+corresponding rewritten commits have identical source trees. No timing data
+was altered or regenerated as part of the identity correction.
+
 ## Method
 
 The harness uses seed `20261206` and generates one 10%-corrupted synthetic
